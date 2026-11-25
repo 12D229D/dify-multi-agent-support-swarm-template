@@ -1,0 +1,60 @@
+{
+  "name": "n8n Multi-Agent Support Swarm & RAG Triage",
+  "nodes": [
+    {
+      "parameters": { "path": "support-ticket", "responseMode": "lastNode" },
+      "id": "n8n-webhook-start",
+      "name": "Webhook Inbound Ticket",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [100, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "prompt": "Evaluate prompt safety, user sentiment (-1 to +1), and classify intent into [billing, tech_bug, docs, refund]."
+      },
+      "id": "agent-sentiment-triage",
+      "name": "Agent 1: Triage & Guardrails",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1,
+      "position": [320, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            { "value1": "={{ $json.sentiment }}", "operation": "smaller", "value2": -0.6 }
+          ]
+        }
+      },
+      "id": "gate-hitl-condition",
+      "name": "HITL Escalation Filter",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [540, 300]
+    },
+    {
+      "parameters": {
+        "topK": 3,
+        "scoreThreshold": 0.82
+      },
+      "id": "agent-rag-retrieval",
+      "name": "Agent 2: RAG KB Retrieval",
+      "type": "@n8n/n8n-nodes-langchain.vectorStore",
+      "typeVersion": 1,
+      "position": [780, 200]
+    },
+    {
+      "parameters": {
+        "channel": "#support-escalations",
+        "text": "=🚨 *HITL Escalation Triggered*\nCustomer is frustrated: {{ $json.message }}\n*Ticket ID:* {{ $json.ticketId }}"
+      },
+      "id": "slack-hitl-transfer",
+      "name": "Agent 4: Human Escalation Gate",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 1,
+      "position": [780, 420]
+    }
+  ]
+}
